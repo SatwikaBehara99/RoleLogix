@@ -9,7 +9,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
@@ -25,6 +25,15 @@ const NAV_ITEMS = [
 export function Sidebar() {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileOpen]);
 
   const navContent = (
     <div className="flex h-full flex-col justify-between bg-slate-950 px-3 py-5">
@@ -45,14 +54,15 @@ export function Sidebar() {
           </div>
           <button
             type="button"
+            aria-label="Close navigation"
             onClick={() => setMobileOpen(false)}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-900 hover:text-white lg:hidden"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/60 lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <nav className="space-y-1">
+        <nav aria-label="Primary navigation" className="space-y-1">
           {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -60,10 +70,10 @@ export function Sidebar() {
               end={end}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500/60 ${
                   isActive
-                    ? 'bg-indigo-600/15 text-indigo-300 border border-indigo-500/30 shadow-sm'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100 border border-transparent'
+                    ? 'border border-indigo-500/30 bg-indigo-600/15 text-indigo-300 shadow-sm'
+                    : 'border border-transparent text-slate-400 hover:bg-slate-900 hover:text-slate-100'
                 }`
               }
             >
@@ -89,7 +99,7 @@ export function Sidebar() {
         <button
           type="button"
           onClick={logout}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-400 transition-colors hover:bg-rose-500/10 hover:text-rose-300"
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-400 transition-colors hover:bg-rose-500/10 hover:text-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-500/50"
         >
           <LogOut className="h-4 w-4" />
           Sign out
@@ -112,7 +122,8 @@ export function Sidebar() {
           type="button"
           onClick={() => setMobileOpen(true)}
           aria-label="Open navigation"
-          className="rounded-lg border border-slate-800 bg-slate-900 p-2 text-slate-300 hover:text-white"
+          aria-expanded={mobileOpen}
+          className="rounded-lg border border-slate-800 bg-slate-900 p-2 text-slate-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
         >
           <Menu className="h-5 w-5" />
         </button>

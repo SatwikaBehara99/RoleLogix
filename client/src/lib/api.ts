@@ -72,6 +72,10 @@ export async function apiRequest<T>(
   });
 
   if (!res.ok) {
+    if (res.status === 401 && token) {
+      setAuthToken(null);
+      window.dispatchEvent(new Event('rolelogix:unauthorized'));
+    }
     throw await parseErrorResponse(res);
   }
 
@@ -91,6 +95,10 @@ export async function apiFetchBlob(path: string): Promise<Blob> {
   });
 
   if (!res.ok) {
+    if (res.status === 401 && token) {
+      setAuthToken(null);
+      window.dispatchEvent(new Event('rolelogix:unauthorized'));
+    }
     throw await parseErrorResponse(res);
   }
 

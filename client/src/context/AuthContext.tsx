@@ -51,6 +51,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refreshUser();
   }, [refreshUser]);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setAuthToken(null);
+      setUser(null);
+    };
+    window.addEventListener('rolelogix:unauthorized', handleUnauthorized);
+    return () =>
+      window.removeEventListener('rolelogix:unauthorized', handleUnauthorized);
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiRequest<{ token: string; user: User }>('/auth/login', {
       method: 'POST',

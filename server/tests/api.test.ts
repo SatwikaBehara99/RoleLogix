@@ -11,6 +11,7 @@ import {
 } from 'vitest';
 import { createApp } from '../src/app.js';
 import { Application } from '../src/models/Application.js';
+import { ChatHistory } from '../src/models/ChatHistory.js';
 import { JobDescription } from '../src/models/JobDescription.js';
 import { Reminder } from '../src/models/Reminder.js';
 import { Resume } from '../src/models/Resume.js';
@@ -415,5 +416,120 @@ describe('RoleLogix API End-to-End Flows', () => {
     await expect(
       executeValidatedAiTool('run_raw_mongo_query', {}, userObjectId)
     ).rejects.toThrow();
+
+    // Verify list_applications, get_resumes_summary, and get_weekly_activity tools
+    const listTool = await executeValidatedAiTool(
+      'list_applications',
+      { status: 'Recruiter Contacted', limit: 10 },
+      userObjectId
+    );
+    expect(listTool.recordCount).toBe(1);
+
+    const resumesTool = await executeValidatedAiTool(
+      'get_resumes_summary',
+      {},
+      userObjectId
+    );
+    expect(resumesTool.recordCount).toBe(1);
+    expect(
+      (resumesTool.data as { resumes: Array<{ linkedApplicationsCount: number }> })
+        .resumes[0].linkedApplicationsCount
+    ).toBe(1);
+
+    const weeklyTool = await executeValidatedAiTool(
+      'get_weekly_activity',
+      { weeks: 4 },
+      userObjectId
+    );
+    expect(
+      (weeklyTool.data as { totalApplicationsInRange: number })
+        .totalApplicationsInRange
+    ).toBe(2);
+
+    // Cross-user isolation inside AI tools: a different user sees 0 records
+    const otherUserId = new mongoose.Types.ObjectId();
+    const otherSummary = await executeValidatedAiTool(
+      'get_application_summary',
+      {},
+      otherUserId
+    );
+    expect(
+      (otherSummary.data as { summary: { total: number } }).summary.total
+    ).toBe(0);
+  });
+
+  it('verifies MongoDB indexes, reminder lifecycle, JD unlinking, and NoSQL operator sanitization', async () => {
+    await Promise.all([
+      User.syncIndexes(),
+      Application.syncIndexes(),
+      Resume.syncIndexes(),
+      JobDescription.syncIndexes(),
+      Reminder.syncIndexes(),
+      ChatHistory.syncIndexes(),
+    ]);
+
+    const appIndexes = await Application.collection.indexes();
+    const resumeIndexes = await Resume.collection.indexes();
+    expect(appIndexes.length).toBeGreaterThanOrEqual(5);
+    expect(
+      resumeIndexes.some((idx) => idx.name?.includes('versionNumber'))
+    ).toBe(true);
+
+    const user = await registerUser('qa@example.com');
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    const jdRes = await request(app)
+      .post('/api/job-descriptions')
+      .set(auth)
+      .send({
+        title: 'Staff Engineer',
+        companyName: 'Vercel',
+        rawText: 'Build high performance edge and React developer tools.',
+        extractedSkills: ['React', 'TypeScript'],
+      });
+    expect(jdRes.status).toBe(201);
+
+    const appRes = await request(app)
+      .post('/api/applications')
+      .set(auth)
+      .send({
+        companyName: 'Vercel',
+        jobRole: 'Staff Engineer',
+        jobDescriptionId: jdRes.body.jobDescription._id,
+        // Attempt NoSQL operator key injection inside payload
+        $where: 'malicious',
+      });
+    expect(appRes.status).toBe(201);
+
+    const remRes = await request(app)
+      .post('/api/reminders')
+      .set(auth)
+      .send({
+        title: 'Follow up with Vercel',
+        dueDate: new Date().toISOString().slice(0, 10),
+        priority: 'High',
+        applicationId: appRes.body.application._id,
+      });
+    expect(remRes.status).toBe(201);
+
+    const toggleRes = await request(app)
+      .patch(`/api/reminders/${remRes.body.reminder._id}`)
+      .set(auth)
+      .send({ isCompleted: true });
+    expect(toggleRes.status).toBe(200);
+    expect(toggleRes.body.reminder.isCompleted).toBe(true);
+    expect(toggleRes.body.reminder.completedAt).toBeTruthy();
+
+    // Deleting JD cleanly unlinks jobDescriptionId on application
+    const delJd = await request(app)
+      .delete(`/api/job-descriptions/${jdRes.body.jobDescription._id}`)
+      .set(auth);
+    expect(delJd.status).toBe(200);
+
+    const refetchedApp = await request(app)
+      .get(`/api/applications/${appRes.body.application._id}`)
+      .set(auth);
+    expect(refetchedApp.status).toBe(200);
+    expect(refetchedApp.body.application.jobDescriptionId).toBeNull();
   });
 });

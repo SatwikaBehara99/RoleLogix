@@ -2,8 +2,13 @@ import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import mongoose from 'mongoose';
 import { getEnv } from './config/env.js';
-import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import {
+  AppError,
+  errorHandler,
+  notFoundHandler,
+} from './middleware/errorHandler.js';
 import { sanitizeMiddleware } from './middleware/validate.js';
 import { aiRouter } from './routes/aiRoutes.js';
 import { applicationRouter } from './routes/applicationRoutes.js';
@@ -18,11 +23,26 @@ export function createApp() {
   const app = express();
   const env = getEnv();
 
-  app.use(helmet());
+  app.set('trust proxy', 1);
+
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    })
+  );
+
+  const allowedOrigins = env.clientUrl
+    .split(',')
+    .map((item) => item.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
   app.use(
     cors({
-      origin: env.clientUrl.split(',').map((item) => item.trim()),
+      origin: allowedOrigins,
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      exposedHeaders: ['Content-Disposition'],
     })
   );
 
@@ -47,6 +67,22 @@ export function createApp() {
   });
 
   app.use('/api/health', healthRouter);
+
+  // Guard database-backed API routes when MongoDB is disconnected
+  app.use('/api', (_req, _res, next) => {
+    if (mongoose.connection.readyState !== 1) {
+      next(
+        new AppError(
+          503,
+          'DATABASE_UNAVAILABLE',
+          'Database connection is not ready. Verify MONGODB_URI and MongoDB Atlas network access.'
+        )
+      );
+      return;
+    }
+    next();
+  });
+
   app.use('/api/auth', authLimiter, authRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/applications', applicationRouter);

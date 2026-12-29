@@ -8,8 +8,8 @@ healthRouter.get('/', (_req, res) => {
   const mongoState = mongoose.connection.readyState;
   const mongoConnected = mongoState === 1;
 
-  res.json({
-    status: 'ok',
+  res.status(mongoConnected ? 200 : 503).json({
+    status: mongoConnected ? 'ok' : 'degraded',
     timestamp: new Date().toISOString(),
     integrations: {
       mongodb: {

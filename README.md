@@ -120,24 +120,45 @@ npm test
 
 ## Deployment Readiness Guide
 
-### Backend Deployment (Render / Railway / Fly.io)
+### 1. External Service Setup
+
+#### MongoDB Atlas Network Access & Database User
+1. Create a cluster in **MongoDB Atlas** and a dedicated database user (`readWrite` on the `rolelogix` database).
+2. Under **Security → Network Access**, add your backend host's outbound IP addresses (or `0.0.0.0/0` temporarily if your PaaS uses dynamic IPs, paired with strong credentials and TLS).
+3. Copy the SRV connection string into `MONGODB_URI` (replacing `<username>`, `<password>`, and setting the database name to `/rolelogix`).
+
+#### Cloudinary (PDF Resume Storage)
+1. Sign in to **Cloudinary** and copy **Cloud Name**, **API Key**, and **API Secret** from the dashboard.
+2. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, and `CLOUDINARY_FOLDER=rolelogix/resumes`.
+3. Resumes are uploaded as `raw` resources with `overwrite: false`, MIME + `%PDF-` signature validation, and authenticated streaming via `/api/resumes/:id/file`.
+
+#### Google Gemini API
+1. Generate an API key in **Google AI Studio** (`https://aistudio.google.com/`).
+2. Set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-2.5-flash` in backend environment variables.
+
+### 2. Backend Deployment (Render Blueprint or Docker)
+- **Render Blueprint**: [render.yaml](render.yaml) is preconfigured for the `server/` Node service.
+- **Docker**: [server/Dockerfile](server/Dockerfile) builds a multi-stage Node 20 Alpine production image.
 - **Build Command**: `npm --prefix server install && npm --prefix server run build`
 - **Start Command**: `npm --prefix server start`
 - **Health Check Path**: `/api/health` (returns HTTP `200` when MongoDB is connected, `503` when disconnected)
+- **CORS Allowlist**: Set `CLIENT_URL` to your exact production frontend origin(s), comma-separated (e.g., `https://rolelogix.vercel.app`).
 - **Required Environment Variables**:
   - `NODE_ENV=production`
   - `PORT=5000` (or platform-injected port)
-  - `CLIENT_URL=https://your-frontend-domain.vercel.app` (supports comma-separated origins)
-  - `MONGODB_URI` (MongoDB Atlas URI with production DB user and network access allowlist)
+  - `CLIENT_URL=https://your-frontend-domain.vercel.app`
+  - `MONGODB_URI`
   - `JWT_SECRET` (random 32+ char secret)
   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`
   - `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`
 
-### Frontend Deployment (Vercel / Netlify)
+### 3. Frontend Deployment (Vercel)
 - **Root Directory**: `client`
+- **Framework Preset**: Vite
 - **Build Command**: `npm run build`
 - **Output Directory**: `dist`
 - **SPA Routing**: Configured in [client/vercel.json](client/vercel.json) so client-side routes (`/applications`, `/resumes`, `/assistant`, etc.) resolve to `/index.html`.
 - **Required Environment Variable**:
   - `VITE_API_URL=https://your-backend-domain.onrender.com/api`
+
 

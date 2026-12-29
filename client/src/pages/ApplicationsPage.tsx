@@ -6,6 +6,7 @@ import { ApplicationsTable } from '../components/applications/ApplicationsTable'
 import { PdfPreviewModal } from '../components/resumes/PdfPreviewModal';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useToast } from '../context/ToastContext';
@@ -28,6 +29,7 @@ export function ApplicationsPage() {
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [portalFilter, setPortalFilter] = useState('');
   const [jobTypeFilter, setJobTypeFilter] = useState('');
@@ -39,6 +41,15 @@ export function ApplicationsPage() {
   const [editingApp, setEditingApp] = useState<Application | null>(null);
   const [viewingApp, setViewingApp] = useState<Application | null>(null);
   const [previewResume, setPreviewResume] = useState<Resume | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Application | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -46,7 +57,7 @@ export function ApplicationsPage() {
       const params = new URLSearchParams();
       params.set('page', String(page));
       params.set('limit', '15');
-      if (search.trim()) params.set('search', search.trim());
+      if (debouncedSearch) params.set('search', debouncedSearch);
       if (statusFilter) params.set('status', statusFilter);
       if (portalFilter) params.set('portal', portalFilter);
       if (jobTypeFilter) params.set('jobType', jobTypeFilter);
@@ -73,30 +84,27 @@ export function ApplicationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter, portalFilter, jobTypeFilter, showToast]);
+  }, [page, debouncedSearch, statusFilter, portalFilter, jobTypeFilter, showToast]);
 
   useEffect(() => {
     void fetchAll();
   }, [fetchAll]);
 
-  const handleDelete = async (app: Application) => {
-    if (
-      !window.confirm(
-        `Delete application for ${app.jobRole} at ${app.companyName}?`
-      )
-    ) {
-      return;
-    }
-
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await apiRequest(`/applications/${app._id}`, { method: 'DELETE' });
+      await apiRequest(`/applications/${deleteTarget._id}`, { method: 'DELETE' });
       showToast('Application deleted', { variant: 'success' });
+      setDeleteTarget(null);
       void fetchAll();
     } catch (err) {
       showToast('Delete failed', {
         description: err instanceof Error ? err.message : 'Server error',
         variant: 'error',
       });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -267,7 +275,7 @@ export function ApplicationsPage() {
                 setEditingApp(app);
                 setModalOpen(true);
               }}
-              onDelete={(app) => void handleDelete(app)}
+              onDelete={(app) => setDeleteTarget(app)}
               onQuickStatusChange={(id, status) =>
                 void handleQuickStatusChange(id, status)
               }
@@ -324,6 +332,20 @@ export function ApplicationsPage() {
       <PdfPreviewModal
         resume={previewResume}
         onClose={() => setPreviewResume(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+        isLoading={deleting}
+        title="Delete Application"
+        description={
+          deleteTarget
+            ? `Are you sure you want to delete your ${deleteTarget.jobRole} application at ${deleteTarget.companyName}? Associated reminders will be unlinked.`
+            : ''
+        }
+        confirmLabel="Delete Application"
       />
     </div>
   );

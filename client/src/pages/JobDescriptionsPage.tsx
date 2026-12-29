@@ -12,6 +12,7 @@ import { JdModal } from '../components/jds/JdModal';
 import { TagBadge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useToast } from '../context/ToastContext';
@@ -23,17 +24,27 @@ export function JobDescriptionsPage() {
   const { showToast } = useToast();
   const [jds, setJds] = useState<JobDescription[]>([]);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingJd, setEditingJd] = useState<JobDescription | null>(null);
   const [extractingId, setExtractingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<JobDescription | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadJds = useCallback(async () => {
     setLoading(true);
     try {
-      const q = search.trim()
-        ? `?search=${encodeURIComponent(search.trim())}`
+      const q = debouncedSearch
+        ? `?search=${encodeURIComponent(debouncedSearch)}`
         : '';
       const res = await apiRequest<{ jobDescriptions: JobDescription[] }>(
         `/job-descriptions${q}`
@@ -47,7 +58,7 @@ export function JobDescriptionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, showToast]);
+  }, [debouncedSearch, showToast]);
 
   useEffect(() => {
     void loadJds();
@@ -74,19 +85,23 @@ export function JobDescriptionsPage() {
     }
   };
 
-  const handleDelete = async (jd: JobDescription) => {
-    if (!window.confirm(`Delete JD "${jd.title}" at ${jd.companyName}?`)) {
-      return;
-    }
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await apiRequest(`/job-descriptions/${jd._id}`, { method: 'DELETE' });
+      await apiRequest(`/job-descriptions/${deleteTarget._id}`, {
+        method: 'DELETE',
+      });
       showToast('Job description deleted', { variant: 'success' });
+      setDeleteTarget(null);
       void loadJds();
     } catch (err) {
       showToast('Delete failed', {
         description: err instanceof Error ? err.message : 'Server error',
         variant: 'error',
       });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -195,6 +210,7 @@ export function JobDescriptionsPage() {
                     )}
                     <button
                       type="button"
+                      aria-label={`Edit job description ${jd.title}`}
                       onClick={() => {
                         setEditingJd(jd);
                         setModalOpen(true);
@@ -205,7 +221,8 @@ export function JobDescriptionsPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleDelete(jd)}
+                      aria-label={`Delete job description ${jd.title}`}
+                      onClick={() => setDeleteTarget(jd)}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-400"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -253,6 +270,20 @@ export function JobDescriptionsPage() {
         onClose={() => setModalOpen(false)}
         initialJd={editingJd}
         onSaved={() => void loadJds()}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+        isLoading={deleting}
+        title="Delete Job Description"
+        description={
+          deleteTarget
+            ? `Delete "${deleteTarget.title}" at ${deleteTarget.companyName}? Any linked applications will remain intact.`
+            : ''
+        }
+        confirmLabel="Delete JD"
       />
     </div>
   );

@@ -13,6 +13,7 @@ import { ResumeUploadModal } from '../components/resumes/ResumeUploadModal';
 import { TagBadge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useToast } from '../context/ToastContext';
@@ -28,6 +29,8 @@ export function ResumesPage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [defaultTitle, setDefaultTitle] = useState('');
   const [previewResume, setPreviewResume] = useState<Resume | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Resume | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadResumes = useCallback(async () => {
     setLoading(true);
@@ -71,24 +74,21 @@ export function ResumesPage() {
     }
   };
 
-  const handleDelete = async (resume: Resume) => {
-    if (
-      !window.confirm(
-        `Delete "${resume.title}" (${resume.versionLabel})? If used by applications, deletion is blocked unless you unlink first.`
-      )
-    ) {
-      return;
-    }
-
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await apiRequest(`/resumes/${resume._id}`, { method: 'DELETE' });
+      await apiRequest(`/resumes/${deleteTarget._id}`, { method: 'DELETE' });
       showToast('Resume version deleted', { variant: 'success' });
+      setDeleteTarget(null);
       void loadResumes();
     } catch (err) {
       showToast('Cannot delete resume version', {
         description: err instanceof Error ? err.message : 'Operation blocked.',
         variant: 'warning',
       });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -243,7 +243,8 @@ export function ResumesPage() {
                   </Button>
                   <button
                     type="button"
-                    onClick={() => void handleDelete(resume)}
+                    aria-label={`Delete resume ${resume.title} ${resume.versionLabel}`}
+                    onClick={() => setDeleteTarget(resume)}
                     title="Delete version"
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-400"
                   >
@@ -266,6 +267,20 @@ export function ResumesPage() {
       <PdfPreviewModal
         resume={previewResume}
         onClose={() => setPreviewResume(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+        isLoading={deleting}
+        title="Delete Resume Version"
+        description={
+          deleteTarget
+            ? `Delete "${deleteTarget.title}" (${deleteTarget.versionLabel})? Versions linked to applications are protected and cannot be deleted without unlinking.`
+            : ''
+        }
+        confirmLabel="Delete Version"
       />
     </div>
   );

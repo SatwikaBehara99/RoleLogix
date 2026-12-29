@@ -5,9 +5,15 @@ import { createApp } from './app.js';
 async function bootstrap() {
   const env = getEnv();
 
-  if (!env.jwtSecret || env.jwtSecret.length < 16) {
+  if (!env.jwtSecret || env.jwtSecret.length < 32) {
     throw new Error(
-      'JWT_SECRET is missing or too short. Copy server/.env.example to server/.env and set a strong JWT_SECRET (at least 32 characters).'
+      'JWT_SECRET is missing or shorter than 32 characters. Copy server/.env.example to server/.env and set a strong random JWT_SECRET.'
+    );
+  }
+
+  if (env.nodeEnv === 'production' && !process.env.CLIENT_URL) {
+    throw new Error(
+      'CLIENT_URL must be explicitly set in production to restrict CORS to your deployed frontend origin(s).'
     );
   }
 
@@ -15,7 +21,9 @@ async function bootstrap() {
   const app = createApp();
 
   const server = app.listen(env.port, () => {
-    console.log(`RoleLogix API server listening on http://localhost:${env.port}`);
+    console.log(
+      `RoleLogix API server listening on port ${env.port} (${env.nodeEnv})`
+    );
   });
 
   const shutdown = async (signal: string) => {

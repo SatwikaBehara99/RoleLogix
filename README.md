@@ -137,29 +137,36 @@ npm test
 2. Set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite` in backend environment variables.
 
 ### 2. Backend Deployment (Render Blueprint or Docker)
-- **Render Blueprint**: [render.yaml](render.yaml) is preconfigured for the `server/` Node service.
+- **Render Blueprint**: [render.yaml](render.yaml) is preconfigured for the `server/` Node service (`npm ci --include=dev && npm run build`, `npm start`, `/api/health`).
 - **Docker**: [server/Dockerfile](server/Dockerfile) builds a multi-stage Node 20 Alpine production image.
-- **Build Command**: `npm --prefix server install && npm --prefix server run build`
-- **Start Command**: `npm --prefix server start`
+- **Root Directory**: `server`
+- **Build Command**: `npm ci --include=dev && npm run build`
+- **Start Command**: `npm start`
 - **Health Check Path**: `/api/health` (returns HTTP `200` when MongoDB is connected, `503` when disconnected)
-- **CORS Allowlist**: Set `CLIENT_URL` to your exact production frontend origin(s), comma-separated (e.g., `https://rolelogix.vercel.app`).
-- **Required Environment Variables**:
+- **CORS Allowlist**: Set `CLIENT_URL` to your exact deployed Vercel frontend origin(s), comma-separated (e.g., `https://your-app.vercel.app`). In `NODE_ENV=production`, `CLIENT_URL` and a 32+ character `JWT_SECRET` are strictly required at startup.
+- **Exact Required Render Environment Variables**:
   - `NODE_ENV=production`
-  - `PORT=5000` (or platform-injected port)
-  - `CLIENT_URL=https://your-frontend-domain.vercel.app`
-  - `MONGODB_URI`
-  - `JWT_SECRET` (random 32+ char secret)
-  - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`
-  - `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`
+  - `CLIENT_URL=https://your-app.vercel.app`
+  - `MONGODB_URI` (Atlas SRV URI targeting `/rolelogix` with least-privilege `readWrite` DB user)
+  - `JWT_SECRET` (random 32+ character secret)
+  - `JWT_EXPIRES_IN=7d`
+  - `CLOUDINARY_CLOUD_NAME`
+  - `CLOUDINARY_API_KEY`
+  - `CLOUDINARY_API_SECRET`
+  - `CLOUDINARY_FOLDER=rolelogix/resumes`
+  - `GEMINI_API_KEY`
+  - `GEMINI_MODEL=gemini-3.5-flash-lite`
+  - `MAX_RESUME_SIZE_MB=5`
+  *(Note: Render automatically injects `PORT`; do not hardcode a conflicting port in production.)*
 
 ### 3. Frontend Deployment (Vercel)
 - **Root Directory**: `client`
 - **Framework Preset**: Vite
 - **Build Command**: `npm run build`
 - **Output Directory**: `dist`
-- **SPA Routing**: Configured in [client/vercel.json](client/vercel.json) so client-side routes (`/applications`, `/resumes`, `/assistant`, etc.) resolve to `/index.html`.
-- **Required Environment Variable**:
-  - `VITE_API_URL=https://your-backend-domain.onrender.com/api`
+- **SPA Routing**: Configured in [client/vercel.json](client/vercel.json) so client-side routes (`/applications`, `/resumes`, `/assistant`, etc.) resolve to `/index.html` on refresh.
+- **Exact Required Vercel Environment Variable**:
+  - `VITE_API_URL=https://your-render-service.onrender.com/api`
 
 ---
 

@@ -1,4 +1,10 @@
-const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+const RAW_API_URL = import.meta.env.VITE_API_URL;
+if (import.meta.env.PROD && !RAW_API_URL) {
+  console.warn(
+    'VITE_API_URL is not configured for production build; falling back to /api.'
+  );
+}
+const API_BASE = (RAW_API_URL || '/api').replace(/\/+$/, '');
 
 const TOKEN_STORAGE_KEY = 'rolelogix_token';
 

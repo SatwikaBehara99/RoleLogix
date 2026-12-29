@@ -134,7 +134,7 @@ npm test
 
 #### Google Gemini API
 1. Generate an API key in **Google AI Studio** (`https://aistudio.google.com/`).
-2. Set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-2.5-flash` in backend environment variables.
+2. Set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite` in backend environment variables.
 
 ### 2. Backend Deployment (Render Blueprint or Docker)
 - **Render Blueprint**: [render.yaml](render.yaml) is preconfigured for the `server/` Node service.
@@ -150,7 +150,7 @@ npm test
   - `MONGODB_URI`
   - `JWT_SECRET` (random 32+ char secret)
   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`
-  - `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`
+  - `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`
 
 ### 3. Frontend Deployment (Vercel)
 - **Root Directory**: `client`
@@ -160,5 +160,20 @@ npm test
 - **SPA Routing**: Configured in [client/vercel.json](client/vercel.json) so client-side routes (`/applications`, `/resumes`, `/assistant`, etc.) resolve to `/index.html`.
 - **Required Environment Variable**:
   - `VITE_API_URL=https://your-backend-domain.onrender.com/api`
+
+---
+
+## Verified Integrations & Known Limitations
+
+### Verified Live Integrations
+- **MongoDB Atlas (`rolelogix` database)**: Verified connection, `GET /api/health` (`200 OK`), JWT registration/login, CRUD persistence, dashboard aggregations, reminders, and cross-user isolation (`404` on foreign resources).
+- **Cloudinary PDF Storage**: Verified `.pdf` + `%PDF-` validation, immutable resume versioning (`v1`, `v2`), `409` delete protection for linked resumes, and authenticated inline preview & attachment download using signed `private_download_url` fallback when public CDN delivery returns `401`/`403`.
+- **Google Gemini (`gemini-3.5-flash-lite`)**: Verified structured JD skill extraction and all 7 read-only function-calling tools (`get_application_summary`, `list_applications`, `get_company_applications`, `get_weekly_activity`, `get_applications_with_no_response`, `get_resumes_summary`, `get_upcoming_reminders`) with user-scoped data isolation.
+
+### Known Limitations
+- **File size & format**: Resumes are restricted to `.pdf` files with valid `%PDF-` signatures up to `MAX_RESUME_SIZE_MB` (default `5` MB).
+- **External API quotas**: Live AI extraction and assistant chat depend on your Google Gemini API key quota and model availability (`GEMINI_MODEL`).
+- **Browser UI automation**: Automated Chrome DevTools testing requires running Chrome with remote debugging enabled (`DevToolsActivePort`); when disabled, run `npm run dev` and verify the UI manually in a browser.
+
 
 

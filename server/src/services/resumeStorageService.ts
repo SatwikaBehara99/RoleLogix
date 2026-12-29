@@ -115,11 +115,27 @@ class CloudinaryResumeStorage implements ResumeStorageAdapter {
     });
   }
 
-  async fetchPdfStream(fileUrl: string): Promise<{
+  async fetchPdfStream(
+    fileUrl: string,
+    publicId: string
+  ): Promise<{
     buffer: Buffer;
     contentType: string;
   }> {
-    const response = await fetch(fileUrl);
+    let response = await fetch(fileUrl);
+
+    if (!response.ok && (response.status === 401 || response.status === 403)) {
+      const client = getConfiguredCloudinary();
+      if (client && publicId) {
+        const signedUrl = client.utils.private_download_url(publicId, '', {
+          resource_type: 'raw',
+          type: 'upload',
+          expires_at: Math.floor(Date.now() / 1000) + 300,
+        });
+        response = await fetch(signedUrl);
+      }
+    }
+
     if (!response.ok) {
       throw new AppError(
         502,

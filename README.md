@@ -1,0 +1,117 @@
+# RoleLogix — Full-Stack AI Job Application Tracker
+
+RoleLogix is a full-stack, AI-powered personal job application management platform built with React, Vite, TypeScript, Tailwind CSS, Express.js, MongoDB Atlas (Mongoose), JWT Authentication, Cloudinary PDF storage, Recharts, and the Google Gemini API.
+
+## Architecture & Implemented Features
+
+### 1. Dashboard & Analytics
+- Live KPI cards computed directly from MongoDB records: **Total Applications**, **Applied**, **In Progress**, **Interviews**, **Offers**, and **Rejected**.
+- **Application Status Breakdown** bar chart and **Weekly Application Activity** area chart powered by Recharts.
+- **Recent Applications** and **Upcoming Reminders** panels.
+
+### 2. Job Application Management
+- Full CRUD (`POST`, `GET`, `PATCH`, `DELETE`) with user-scoped JWT isolation.
+- Tracks company name, job role, job description, location, job type, salary, application date, portal (`LinkedIn`, `Naukri`, `Indeed`, `Wellfound`, `Company Website`, `Other`), posting URL, status, notes, and automatic `statusHistory` timeline.
+- Supports all 12 lifecycle statuses: `Wishlist`, `Applied`, `Viewed`, `Recruiter Contacted`, `Shortlisted`, `Assessment`, `Interview Scheduled`, `Interview Completed`, `Offer Received`, `Rejected`, `Withdrawn`, `No Response`.
+- Search, status/portal/job-type filters, and pagination.
+
+### 3. Resume Manager (Immutable Versioning)
+- Upload PDF resumes (enforces `.pdf` extension, `application/pdf` MIME type, `%PDF-` magic header signature, and configurable file-size limit).
+- Stored on **Cloudinary** (`raw` resource storage).
+- Uploading under an existing resume title automatically increments `versionNumber` (`v1`, `v2`, ...) and never overwrites historical versions.
+- Authenticated in-app PDF preview modal and download endpoint (`GET /api/resumes/:id/file`).
+- Associates the exact uploaded resume version with each job application and prevents accidental deletion while linked to applications.
+
+### 4. Job Description Manager
+- Save full job descriptions, source URLs, location, notes, and link them to applications.
+- Extract required technical skills using Google Gemini structured JSON output (`POST /api/job-descriptions/:id/extract-skills` & `/extract-preview`).
+
+### 5. AI Career Assistant (Google Gemini + Validated Tools)
+- Uses `@google/genai` function calling bound strictly to predefined, Zod-validated backend retrieval tools (`get_application_summary`, `list_applications`, `get_company_applications`, `get_weekly_activity`, `get_applications_with_no_response`, `get_resumes_summary`, `get_upcoming_reminders`).
+- Never executes arbitrary MongoDB queries and never fabricates database statistics.
+- Persists conversations and tool execution audits in the `chatHistory` MongoDB collection.
+
+### 6. Reminders
+- Follow-up and interview prep reminders linked to applications, with priority levels (`Low`, `Medium`, `High`) and completion toggles.
+
+### 7. MongoDB Collections & Indexes
+- `users`
+- `applications`
+- `resumes`
+- `jobDescriptions`
+- `reminders`
+- `chatHistory`
+
+---
+
+## Project Structure
+
+```text
+RoleLogix/
+├── package.json              # Root scripts (dev, build, typecheck, lint, test)
+├── server/                   # Express + TypeScript + Mongoose API
+│   ├── .env.example
+│   ├── src/
+│   │   ├── config/           # env, MongoDB, Cloudinary
+│   │   ├── middleware/       # JWT auth, Zod validation, sanitization, PDF upload, error handler
+│   │   ├── models/           # 6 Mongoose models & indexes
+│   │   ├── routes/           # REST API endpoints
+│   │   └── services/         # Analytics, Cloudinary storage, Gemini assistant & tools, JD extraction
+│   └── tests/                # Vitest + Supertest + mongodb-memory-server test suite
+└── client/                   # React + Vite + TypeScript + Tailwind CSS UI
+    ├── .env.example
+    └── src/
+        ├── components/       # Layout, modals, table, PDF viewer, UI primitives
+        ├── context/          # AuthContext, ToastContext
+        ├── lib/              # API client, constants, date/size formatters
+        ├── pages/            # Dashboard, Applications, Resumes, JDs, Reminders, AI Assistant, Auth
+        └── types/
+```
+
+---
+
+## Setup Instructions
+
+### Prerequisites
+- Node.js 20+
+- MongoDB Atlas cluster (or local MongoDB URI)
+- Cloudinary account (for PDF resume storage)
+- Google AI Studio / Gemini API key (for AI Assistant & AI JD skill extraction)
+
+### 1. Install Dependencies
+```bash
+npm install
+npm --prefix server install
+npm --prefix client install
+```
+
+### 2. Configure Environment Variables
+Copy the example environment files and fill in your credentials:
+
+```bash
+cp server/.env.example server/.env
+cp client/.env.example client/.env
+```
+
+Edit `server/.env`:
+- `MONGODB_URI`: Your MongoDB Atlas connection string.
+- `JWT_SECRET`: A strong random string (at least 32 characters).
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: From your Cloudinary dashboard.
+- `GEMINI_API_KEY`: From Google AI Studio (`https://aistudio.google.com/`).
+
+> **Note:** If `CLOUDINARY_*` or `GEMINI_API_KEY` are not configured yet, the application still runs cleanly for Auth, Dashboard, Applications, JDs, and Reminders, and returns explicit `503` setup instructions on PDF upload or AI actions without faking responses.
+
+### 3. Run Locally
+```bash
+npm run dev
+```
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:5000/api`
+
+### 4. Typecheck, Lint, Build, and Test
+```bash
+npm run typecheck
+npm run lint
+npm run build
+npm test
+```

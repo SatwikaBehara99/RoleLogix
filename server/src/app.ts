@@ -58,6 +58,14 @@ export function createApp() {
     skip: () => process.env.NODE_ENV === 'test',
   });
 
+  const apiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === 'test',
+  });
+
   const aiLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 30,
@@ -69,7 +77,7 @@ export function createApp() {
   app.use('/api/health', healthRouter);
 
   // Guard database-backed API routes when MongoDB is disconnected
-  app.use('/api', (_req, _res, next) => {
+  app.use('/api', apiLimiter, (_req, _res, next) => {
     if (mongoose.connection.readyState !== 1) {
       next(
         new AppError(

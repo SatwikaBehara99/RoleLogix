@@ -111,7 +111,14 @@ export function errorHandler(
     return;
   }
 
-  console.error('Unhandled server error:', err);
+  console.error(
+    'Unhandled server error:',
+    process.env.NODE_ENV === 'production'
+      ? err instanceof Error
+        ? err.message
+        : 'Unknown error'
+      : err
+  );
   res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',
